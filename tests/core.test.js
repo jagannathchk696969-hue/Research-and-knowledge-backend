@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../src/app.js';
+import { getModelChain } from '../src/config/gemini.js';
 import { registerSchema } from '../src/validators/authValidators.js';
 import { startResearchSchema, followUpSchema } from '../src/validators/researchValidators.js';
 import { withRetry } from '../src/utils/retry.js';
@@ -162,4 +163,10 @@ test('Express API health, auth protection, and Zod validation work end-to-end', 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('getModelChain configures primary Gemini model with fast Gemini 3 fallback', () => {
+  const chain = getModelChain();
+  assert.ok(chain.length >= 2);
+  assert.ok(chain.includes('gemini-3.5-flash-lite'));
 });

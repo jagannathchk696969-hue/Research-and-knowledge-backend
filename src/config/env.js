@@ -14,6 +14,9 @@ const envSchema = z.object({
   SUPABASE_STORAGE_BUCKET: z.string().default('research-documents'),
   GEMINI_API_KEY: z.string().optional().default(''),
   GEMINI_MODEL: z.string().default('gemini-4-hydrogen'),
+  GEMINI_FALLBACK_MODELS: z
+    .string()
+    .default('gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-4-argon'),
   TAVILY_API_KEY: z.string().optional().default(''),
   BREVO_API_KEY: z.string().optional().default(''),
   BREVO_SENDER_EMAIL: z.string().default('noreply@researchx.ai'),

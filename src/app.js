@@ -24,14 +24,28 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = env.FRONTEND_URL.split(',').map((o) => o.trim()).filter(Boolean);
+  const allowedOrigins = env.FRONTEND_URL.split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const usingDefaultFrontendUrl =
+    allowedOrigins.length === 1 && allowedOrigins[0] === 'http://localhost:5173';
+
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin) || env.NODE_ENV === 'development') {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalizedOrigin = origin.replace(/\/+$/, '');
+        if (
+          allowedOrigins.includes(normalizedOrigin) ||
+          env.NODE_ENV === 'development' ||
+          (usingDefaultFrontendUrl && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalizedOrigin))
+        ) {
           callback(null, true);
         } else {
-          callback(new Error('CORS origin not permitted'));
+          callback(new Error(`CORS origin not permitted: ${origin}`));
         }
       },
       credentials: true,

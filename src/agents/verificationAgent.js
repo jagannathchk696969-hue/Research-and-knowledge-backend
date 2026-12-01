@@ -82,6 +82,7 @@ export async function runVerificationAgent({
   researchDepth = 'standard',
   signal,
   onRetry,
+  onFallback,
 }) {
   if (!sources || sources.length === 0) {
     return {
@@ -133,6 +134,7 @@ Analyze all evidence, identify ${claimTarget} key claims, map supporting and con
     maxOutputTokens: 32768,
     signal,
     onRetry,
+    onFallback,
   });
 
   // Ground citation keys strictly against actual collected sources

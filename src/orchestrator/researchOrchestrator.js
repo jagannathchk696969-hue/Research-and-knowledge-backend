@@ -90,6 +90,26 @@ class ResearchOrchestrator {
   async executePipeline({ session, user, signal }) {
     const supabase = getSupabaseAdmin();
     const sessionId = session.id;
+    let activeAgentName = 'Agent Orchestrator';
+
+    const makeModelCallbacks = (agentName, toolName) => ({
+      onRetry: ({ attempt, delayMs, model }) => {
+        this.logActivity(sessionId, {
+          agentName,
+          toolName,
+          action: `Retrying ${model} (attempt ${attempt}) after ${delayMs}ms backoff`,
+          status: 'processing',
+        });
+      },
+      onFallback: ({ fromModel, toModel, reason }) =>
+        this.logActivity(sessionId, {
+          agentName,
+          toolName,
+          action: `Switched model from ${fromModel} to ${toModel}`,
+          observation: `${fromModel} unavailable (${String(reason).slice(0, 140)}). Falling back to fast model ${toModel}.`,
+          status: 'processing',
+        }),
+    });
 
     try {
       // Load user's selected PDF chunks (or all ready documents if sourceMode includes documents and none explicitly picked)
@@ -140,6 +160,7 @@ class ResearchOrchestrator {
       // STAGE 1: PLANNING AGENT
       // =====================================================================
       if (signal.aborted) throw new CancelledError();
+      activeAgentName = 'Planning Agent';
       await this.updateSessionStatus(sessionId, 'planning');
       await this.logActivity(sessionId, {
         agentName: 'Planning Agent',
@@ -154,14 +175,7 @@ class ResearchOrchestrator {
         sourceMode: session.source_mode,
         availableDocumentNames,
         signal,
-        onRetry: ({ attempt, delayMs }) => {
-          this.logActivity(sessionId, {
-            agentName: 'Planning Agent',
-            toolName: 'Gemini Reasoning',
-            action: `Retrying planning call (attempt ${attempt}) after ${delayMs}ms backoff`,
-            status: 'processing',
-          });
-        },
+        ...makeModelCallbacks('Planning Agent', 'Gemini Reasoning'),
       });
 
       // Update session title with refined research title
@@ -212,6 +226,7 @@ class ResearchOrchestrator {
       // STAGE 2: RESEARCH AGENT
       // =====================================================================
       if (signal.aborted) throw new CancelledError();
+      activeAgentName = 'Research Agent';
       await this.updateSessionStatus(sessionId, 'researching');
       await this.logActivity(sessionId, {
         agentName: 'Research Agent',
@@ -297,6 +312,7 @@ class ResearchOrchestrator {
       // STAGE 3: VERIFICATION AGENT
       // =====================================================================
       if (signal.aborted) throw new CancelledError();
+      activeAgentName = 'Verification Agent';
       await this.updateSessionStatus(sessionId, 'verifying');
       await this.logActivity(sessionId, {
         agentName: 'Verification Agent',
@@ -310,14 +326,7 @@ class ResearchOrchestrator {
         sources: persistedSources,
         researchDepth: session.research_depth,
         signal,
-        onRetry: ({ attempt, delayMs }) => {
-          this.logActivity(sessionId, {
-            agentName: 'Verification Agent',
-            toolName: 'Gemini Claim Verifier',
-            action: `Retrying verification pass (attempt ${attempt}) after ${delayMs}ms backoff`,
-            status: 'processing',
-          });
-        },
+        ...makeModelCallbacks('Verification Agent', 'Gemini Claim Verifier'),
       });
 
       const sourceByKey = new Map(persistedSources.map((s) => [s.citationKey, s]));
@@ -397,6 +406,7 @@ class ResearchOrchestrator {
       // STAGE 4: REPORT GENERATION AGENT
       // =====================================================================
       if (signal.aborted) throw new CancelledError();
+      activeAgentName = 'Report Generation Agent';
       await this.updateSessionStatus(sessionId, 'generating_report');
       await this.logActivity(sessionId, {
         agentName: 'Report Generation Agent',
@@ -415,14 +425,7 @@ class ResearchOrchestrator {
         conflictsSummary: verificationResult.overallConflictsSummary,
         researchDepth: session.research_depth,
         signal,
-        onRetry: ({ attempt, delayMs }) => {
-          this.logActivity(sessionId, {
-            agentName: 'Report Generation Agent',
-            toolName: 'Gemini Report Synthesizer',
-            action: `Retrying report generation (attempt ${attempt}) after ${delayMs}ms backoff`,
-            status: 'processing',
-          });
-        },
+        ...makeModelCallbacks('Report Generation Agent', 'Gemini Report Synthesizer'),
       });
 
       const { data: savedReport, error: repErr } = await supabase
@@ -495,6 +498,15 @@ class ResearchOrchestrator {
       }
 
       const errorMessage = err?.message || 'Unexpected pipeline failure.';
+      if (activeAgentName !== 'Agent Orchestrator') {
+        await this.logActivity(sessionId, {
+          agentName: activeAgentName,
+          action: `${activeAgentName} failed`,
+          observation: errorMessage,
+          errorMessage,
+          status: 'failed',
+        });
+      }
       await this.logActivity(sessionId, {
         agentName: 'Agent Orchestrator',
         action: 'Research pipeline encountered an error',

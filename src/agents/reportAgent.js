@@ -128,6 +128,7 @@ export async function runReportGenerationAgent({
   researchDepth = 'standard',
   signal,
   onRetry,
+  onFallback,
 }) {
   const sourceCatalog = sources
     .map((s) => {
@@ -182,6 +183,7 @@ Generate the complete structured research report sections.`;
     maxOutputTokens: 65536,
     signal,
     onRetry,
+    onFallback,
   });
 
   const markdownContent = formatMarkdownReport(result.data, sources);

@@ -62,6 +62,7 @@ export async function runPlanningAgent({
   availableDocumentNames = [],
   signal,
   onRetry,
+  onFallback,
 }) {
   const depthCfg = DEPTH_TARGETS[researchDepth] || DEPTH_TARGETS.standard;
 
@@ -92,6 +93,7 @@ Produce the research title, topic, objective summary, execution strategy, and st
     maxOutputTokens: 32768,
     signal,
     onRetry,
+    onFallback,
   });
 
   // Enforce source mode constraint cleanly
